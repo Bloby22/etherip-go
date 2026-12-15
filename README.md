@@ -30,7 +30,7 @@ alike.
 ## Install
 
 ```sh
-go get github.com/Bloby22/etherip
+go get github.com/Bloby22/etherip/pkg/etherip
 ```
 
 ## Usage
@@ -44,7 +44,7 @@ import (
 	"fmt"
 	"net"
 
-	"github.com/Bloby22/etherip"
+	"github.com/Bloby22/etherip/pkg/etherip"
 )
 
 func main() {
@@ -101,6 +101,52 @@ Validation is strict: wrong version, non-zero reserved bits, and frames
 shorter than 14 bytes are rejected with sentinel errors
 (`ErrInvalidVersion`, `ErrReservedBits`, `ErrTooShort`,
 `ErrFrameTooShort`, `ErrTruncatedVLAN`) that work with `errors.Is`.
+
+## Layout
+
+```
+main.go            demo CLI (encapsulate / decapsulate hex)
+pkg/etherip/       public package API
+internal/wire/     EtherIP header encode/decode (internal)
+internal/ethernet/ MAC / Ethernet frame primitives, VLAN tags (internal)
+internal/validate/ version, reserved-bits, length, MAC, VLAN checks (internal)
+tests/             black-box tests against pkg/etherip
+```
+
+Try the demo:
+
+```sh
+go run . encapsulate 00112233445566778899aabb0800deadbeef
+go run . decapsulate 300000112233445566778899aabb0800deadbeef
+```
+
+## Development
+
+Common tasks are defined in `Taskfile.yml` for
+[go-task](https://taskfile.dev):
+
+```sh
+task            # fmt, vet, lint, test, build
+task build      # build the demo CLI binary
+task test       # run all tests
+task race       # run tests with the race detector
+task vet        # go vet ./...
+task lint       # golangci-lint run ./...
+task fmt        # gofumpt (falls back to gofmt)
+task fuzz-short # 10s fuzz of FuzzUnmarshal
+task run-demo   # encapsulate + decapsulate a sample frame
+task clean      # remove build artifacts and test cache
+```
+
+Linting is configured in `.golangci.yml` (govet including
+`fieldalignment`, staticcheck, errcheck, gosec, revive, gofumpt
+formatting, and a few more). Install the tools with:
+
+```sh
+go install github.com/go-task/task/v3/cmd/task@latest
+go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+go install mvdan.cc/gofumpt@latest
+```
 
 ## License
 
