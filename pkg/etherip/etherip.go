@@ -21,6 +21,8 @@ package etherip
 import (
 	"errors"
 
+	"github.com/Bloby22/etherip/internal/ethernet"
+	"github.com/Bloby22/etherip/internal/validate"
 	"github.com/Bloby22/etherip/internal/wire"
 )
 
@@ -35,7 +37,7 @@ const HeaderLen = wire.HeaderLen
 
 // MinFrameLen is the minimum length of an Ethernet frame carried by
 // EtherIP: destination MAC (6) + source MAC (6) + EtherType (2).
-const MinFrameLen = 14
+const MinFrameLen = ethernet.HeaderLen
 
 var (
 	// ErrTooShort is returned when a packet is shorter than the header
@@ -67,8 +69,8 @@ type Packet struct {
 // Marshal encodes frame (an Ethernet frame without FCS) as an EtherIP
 // packet ready to be used as the payload of an IP protocol 97 datagram.
 func Marshal(frame []byte) ([]byte, error) {
-	if len(frame) < MinFrameLen {
-		return nil, ErrFrameTooShort
+	if err := validate.Frame(frame); err != nil {
+		return nil, mapErr(err)
 	}
 	out := make([]byte, HeaderLen+len(frame))
 	wire.Encode(out)
@@ -80,18 +82,8 @@ func Marshal(frame []byte) ([]byte, error) {
 // reserved bits, and the minimum frame length. The returned Packet owns
 // a copy of the frame.
 func Unmarshal(data []byte) (Packet, error) {
-	if len(data) < HeaderLen+MinFrameLen {
-		return Packet{}, ErrTooShort
-	}
-	if err := wire.Decode(data); err != nil {
-		switch {
-		case errors.Is(err, wire.ErrInvalidVersion):
-			return Packet{}, ErrInvalidVersion
-		case errors.Is(err, wire.ErrReservedBits):
-			return Packet{}, ErrReservedBits
-		default:
-			return Packet{}, ErrTooShort
-		}
+	if err := validate.Packet(data); err != nil {
+		return Packet{}, mapErr(err)
 	}
 	frame := make([]byte, len(data)-HeaderLen)
 	copy(frame, data[HeaderLen:])
@@ -127,3 +119,29 @@ func (p *Packet) UnmarshalBinary(data []byte) error {
 
 // Ethernet parses the carried frame into its Ethernet header fields.
 func (p Packet) Ethernet() (Frame, error) { return ParseFrame(p.Frame) }
+
+// mapErr translates internal sentinel errors onto the exported ones,
+// so errors.Is against this package's errors keeps working.
+func mapErr(err error) error {
+	switch {
+	case errors.Is(err, validate.ErrTooShort):
+		return ErrTooShort
+	case errors.Is(err, validate.ErrInvalidVersion):
+		return ErrInvalidVersion
+	case errors.Is(err, validate.ErrReservedBits):
+		return ErrReservedBits
+	case errors.Is(err, validate.ErrFrameTooShort),
+		errors.Is(err, ethernet.ErrFrameTooShort):
+		return ErrFrameTooShort
+	case errors.Is(err, ethernet.ErrTruncatedVLAN):
+		return ErrTruncatedVLAN
+	case errors.Is(err, validate.ErrInvalidMAC),
+		errors.Is(err, ethernet.ErrInvalidMAC):
+		return ErrInvalidMAC
+	case errors.Is(err, validate.ErrInvalidVLAN),
+		errors.Is(err, ethernet.ErrInvalidVLAN):
+		return ErrInvalidVLAN
+	default:
+		return err
+	}
+}
