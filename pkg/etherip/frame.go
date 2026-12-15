@@ -1,24 +1,21 @@
 package etherip
 
 import (
-	"bytes"
 	"fmt"
 	"net"
+
+	"github.com/Bloby22/etherip/internal/ethernet"
+	"github.com/Bloby22/etherip/internal/validate"
 )
 
 // Common EtherType values.
 const (
-	EtherTypeIPv4  = 0x0800
-	EtherTypeARP   = 0x0806
-	EtherTypeVLAN  = 0x8100 // IEEE 802.1Q
-	EtherTypeIPv6  = 0x86dd
-	EtherTypeQinQ  = 0x88a8 // IEEE 802.1ad provider bridging
-	EtherTypeLLDP  = 0x88cc
-	macLen         = 6
-	vlanTagLen     = 4 // TPID (2) + TCI (2); inner EtherType follows
-	ethHeaderLen   = 14
-	vlanHeaderLen  = ethHeaderLen + vlanTagLen
-	broadcastFirst = 0xff
+	EtherTypeIPv4 = ethernet.EtherTypeIPv4
+	EtherTypeARP  = ethernet.EtherTypeARP
+	EtherTypeVLAN = ethernet.EtherTypeVLAN // IEEE 802.1Q
+	EtherTypeIPv6 = ethernet.EtherTypeIPv6
+	EtherTypeQinQ = ethernet.EtherTypeQinQ // IEEE 802.1ad provider bridging
+	EtherTypeLLDP = ethernet.EtherTypeLLDP
 )
 
 // VLAN is a parsed IEEE 802.1Q tag.
@@ -57,47 +54,34 @@ type Frame struct {
 // type/length values below 0x0600 denote IEEE 802.3 length fields; they
 // are reported as-is in EtherType.
 func ParseFrame(frame []byte) (Frame, error) {
-	if len(frame) < MinFrameLen {
-		return Frame{}, ErrFrameTooShort
+	h, err := ethernet.ParseHeader(frame)
+	if err != nil {
+		return Frame{}, mapErr(err)
 	}
 	f := Frame{
-		Dst: net.HardwareAddr(frame[0:6]),
-		Src: net.HardwareAddr(frame[6:12]),
-		Raw: frame,
+		Dst:       h.Dst,
+		Src:       h.Src,
+		EtherType: h.EtherType,
+		Payload:   frame[h.PayloadOffset:],
+		Raw:       frame,
 	}
-	etherType := uint16(frame[12])<<8 | uint16(frame[13])
-	if etherType != EtherTypeVLAN && etherType != EtherTypeQinQ {
-		f.EtherType = etherType
-		f.Payload = frame[ethHeaderLen:]
-		return f, nil
+	if h.VLAN != nil {
+		f.VLAN = &VLAN{
+			PCP:       h.VLAN.PCP,
+			DEI:       h.VLAN.DEI,
+			VID:       h.VLAN.VID,
+			EtherType: h.VLAN.EtherType,
+		}
 	}
-	// Tagged: TPID (the EtherType just read), TCI, inner EtherType.
-	if len(frame) < vlanHeaderLen {
-		return Frame{}, ErrTruncatedVLAN
-	}
-	tci := uint16(frame[14])<<8 | uint16(frame[15])
-	inner := uint16(frame[16])<<8 | uint16(frame[17])
-	f.VLAN = &VLAN{
-		PCP:       uint8(tci >> 13),
-		DEI:       tci&(1<<12) != 0,
-		VID:       tci & 0x0fff,
-		EtherType: inner,
-	}
-	f.EtherType = inner
-	f.Payload = frame[vlanHeaderLen:]
 	return f, nil
 }
 
 // IsBroadcast reports whether the destination is the broadcast address.
-func (f Frame) IsBroadcast() bool {
-	return len(f.Dst) == macLen && bytes.Equal(f.Dst, []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff})
-}
+func (f Frame) IsBroadcast() bool { return ethernet.IsBroadcast(f.Dst) }
 
 // IsMulticast reports whether the destination is a multicast address
 // (least significant bit of the first octet set, excluding broadcast).
-func (f Frame) IsMulticast() bool {
-	return len(f.Dst) == macLen && f.Dst[0]&0x01 != 0 && !f.IsBroadcast()
-}
+func (f Frame) IsMulticast() bool { return ethernet.IsMulticast(f.Dst) }
 
 func (f Frame) String() string {
 	if f.VLAN != nil {
@@ -111,40 +95,39 @@ func (f Frame) String() string {
 // BuildFrame constructs an untagged Ethernet frame (without FCS) ready
 // to be encapsulated with Marshal.
 func BuildFrame(dst, src net.HardwareAddr, etherType uint16, payload []byte) ([]byte, error) {
-	if len(dst) != macLen || len(src) != macLen {
-		return nil, ErrInvalidMAC
+	if err := validate.MAC(dst); err != nil {
+		return nil, mapErr(err)
 	}
-	frame := make([]byte, ethHeaderLen+len(payload))
-	copy(frame[0:6], dst)
-	copy(frame[6:12], src)
-	frame[12] = byte(etherType >> 8)
-	frame[13] = byte(etherType)
-	copy(frame[ethHeaderLen:], payload)
+	if err := validate.MAC(src); err != nil {
+		return nil, mapErr(err)
+	}
+	frame, err := ethernet.Build(dst, src, etherType, payload)
+	if err != nil {
+		return nil, mapErr(err)
+	}
 	return frame, nil
 }
 
 // BuildVLANFrame constructs an 802.1Q-tagged Ethernet frame (without
 // FCS). vlan.EtherType is the inner EtherType of payload.
 func BuildVLANFrame(dst, src net.HardwareAddr, vlan VLAN, payload []byte) ([]byte, error) {
-	if len(dst) != macLen || len(src) != macLen {
-		return nil, ErrInvalidMAC
+	if err := validate.MAC(dst); err != nil {
+		return nil, mapErr(err)
 	}
-	if vlan.PCP > 7 || vlan.VID > 4095 {
-		return nil, ErrInvalidVLAN
+	if err := validate.MAC(src); err != nil {
+		return nil, mapErr(err)
 	}
-	frame := make([]byte, vlanHeaderLen+len(payload))
-	copy(frame[0:6], dst)
-	copy(frame[6:12], src)
-	frame[12] = byte(EtherTypeVLAN >> 8)
-	frame[13] = byte(EtherTypeVLAN & 0xff)
-	tci := uint16(vlan.PCP)<<13 | vlan.VID
-	if vlan.DEI {
-		tci |= 1 << 12
+	if err := validate.VLAN(vlan.PCP, vlan.VID); err != nil {
+		return nil, mapErr(err)
 	}
-	frame[14] = byte(tci >> 8)
-	frame[15] = byte(tci)
-	frame[16] = byte(vlan.EtherType >> 8)
-	frame[17] = byte(vlan.EtherType)
-	copy(frame[vlanHeaderLen:], payload)
+	frame, err := ethernet.BuildVLAN(dst, src, ethernet.Tag{
+		PCP:       vlan.PCP,
+		DEI:       vlan.DEI,
+		VID:       vlan.VID,
+		EtherType: vlan.EtherType,
+	}, payload)
+	if err != nil {
+		return nil, mapErr(err)
+	}
 	return frame, nil
 }
