@@ -5,6 +5,8 @@ import (
 	"net"
 
 	"github.com/Bloby22/etherip/internal/ethernet"
+	"github.com/Bloby22/etherip/internal/ethertype"
+	"github.com/Bloby22/etherip/internal/mac"
 	"github.com/Bloby22/etherip/internal/validate"
 )
 
@@ -83,13 +85,30 @@ func (f Frame) IsBroadcast() bool { return ethernet.IsBroadcast(f.Dst) }
 // (least significant bit of the first octet set, excluding broadcast).
 func (f Frame) IsMulticast() bool { return ethernet.IsMulticast(f.Dst) }
 
+// IsUnicast reports whether the destination is an individual (unicast)
+// address.
+func (f Frame) IsUnicast() bool { return mac.IsUnicast(f.Dst) }
+
+// EtherTypeName returns a short name for EtherType ("IPv4", "ARP", ...),
+// "802.3 length" when the field is an IEEE 802.3 length, or the empty
+// string when the type is not known.
+func (f Frame) EtherTypeName() string { return ethertype.Name(f.EtherType) }
+
+// EtherTypeName returns a short name for an EtherType value, or the
+// empty string when it is not known. See Frame.EtherTypeName.
+func EtherTypeName(etherType uint16) string { return ethertype.Name(etherType) }
+
 func (f Frame) String() string {
-	if f.VLAN != nil {
-		return fmt.Sprintf("%s -> %s vlan=%d ethertype=0x%04x payload=%d bytes",
-			f.Src, f.Dst, f.VLAN.VID, f.EtherType, len(f.Payload))
+	typ := fmt.Sprintf("0x%04x", f.EtherType)
+	if name := f.EtherTypeName(); name != "" {
+		typ += " (" + name + ")"
 	}
-	return fmt.Sprintf("%s -> %s ethertype=0x%04x payload=%d bytes",
-		f.Src, f.Dst, f.EtherType, len(f.Payload))
+	if f.VLAN != nil {
+		return fmt.Sprintf("%s -> %s vlan=%d ethertype=%s payload=%d bytes",
+			f.Src, f.Dst, f.VLAN.VID, typ, len(f.Payload))
+	}
+	return fmt.Sprintf("%s -> %s ethertype=%s payload=%d bytes",
+		f.Src, f.Dst, typ, len(f.Payload))
 }
 
 // BuildFrame constructs an untagged Ethernet frame (without FCS) ready
