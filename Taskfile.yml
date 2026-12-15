@@ -1,0 +1,74 @@
+# Taskfile for etherip - https://taskfile.dev
+version: "3"
+
+vars:
+  BIN: etherip
+  PKGS: ./...
+
+tasks:
+  default:
+    desc: Build, vet, lint and test
+    cmds:
+      - task: fmt
+      - task: vet
+      - task: lint
+      - task: test
+      - task: build
+
+  build:
+    desc: Build the demo CLI binary
+    cmds:
+      - go build -trimpath -o {{.BIN}} .
+    sources:
+      - "**/*.go"
+      - go.mod
+    generates:
+      - "{{.BIN}}"
+
+  test:
+    desc: Run all tests
+    cmds:
+      - go test {{.PKGS}} -count=1
+
+  race:
+    desc: Run all tests with the race detector
+    cmds:
+      - go test {{.PKGS}} -race -count=1
+
+  vet:
+    desc: Run go vet
+    cmds:
+      - go vet {{.PKGS}}
+
+  lint:
+    desc: Run golangci-lint (see .golangci.yml)
+    cmds:
+      - golangci-lint run {{.PKGS}}
+
+  fmt:
+    desc: Format code with gofumpt (falls back to gofmt)
+    cmds:
+      - |
+        if command -v gofumpt >/dev/null 2>&1; then
+          gofumpt -w .
+        else
+          echo "gofumpt not found, falling back to gofmt"
+          gofmt -w .
+        fi
+
+  fuzz-short:
+    desc: Short fuzz run of FuzzUnmarshal (10s)
+    cmds:
+      - go test ./tests -run=NONE -fuzz=FuzzUnmarshal -fuzztime=10s
+
+  run-demo:
+    desc: Run the demo CLI (encapsulate + decapsulate a sample frame)
+    cmds:
+      - go run . encapsulate 00112233445566778899aabb0800deadbeef
+      - go run . decapsulate 300000112233445566778899aabb0800deadbeef
+
+  clean:
+    desc: Remove build artifacts and test cache
+    cmds:
+      - rm -f {{.BIN}} {{.BIN}}.exe
+      - go clean -testcache
