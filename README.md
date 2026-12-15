@@ -95,6 +95,8 @@ implements `encoding.BinaryMarshaler` / `BinaryUnmarshaler`.
 | `ParseFrame(frame)` | Parse MACs, EtherType, and optional 802.1Q tag |
 | `BuildFrame(dst, src, etherType, payload)` | Build an untagged Ethernet frame |
 | `BuildVLANFrame(dst, src, vlan, payload)` | Build an 802.1Q-tagged frame |
+| `Frame.IsUnicast()` / `IsBroadcast()` / `IsMulticast()` | Classify the destination MAC |
+| `Frame.EtherTypeName()` / `EtherTypeName(t)` | Short protocol name (`IPv4`, `ARP`, ...), `802.3 length`, or empty |
 | `Protocol`, `Version`, `HeaderLen`, `MinFrameLen` | RFC 3378 constants (97, 3, 2, 14) |
 
 Validation is strict: wrong version, non-zero reserved bits, and frames
@@ -110,7 +112,10 @@ pkg/etherip/       public package API
 internal/wire/     EtherIP header encode/decode (internal)
 internal/ethernet/ MAC / Ethernet frame primitives, VLAN tags (internal)
 internal/validate/ version, reserved-bits, length, MAC, VLAN checks (internal)
+internal/ethertype/ EtherType names and 802.3 length/type classification (internal)
+internal/mac/      MAC address classification: unicast, local, OUI (internal)
 tests/             black-box tests against pkg/etherip
+.github/workflows/ CI: vet, race tests, short fuzz, build, golangci-lint
 ```
 
 Try the demo:
