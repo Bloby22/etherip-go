@@ -51,6 +51,9 @@ func run(args []string) error {
 			return err
 		}
 		fmt.Printf("%s -> %s ethertype 0x%04x", eth.Src, eth.Dst, eth.EtherType)
+		if name := eth.EtherTypeName(); name != "" {
+			fmt.Printf(" (%s)", name)
+		}
 		if eth.VLAN != nil {
 			fmt.Printf(" vlan %d priority %d", eth.VLAN.VID, eth.VLAN.PCP)
 		}
