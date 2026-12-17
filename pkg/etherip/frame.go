@@ -37,18 +37,18 @@ type VLAN struct {
 // Payload and Raw reference the input slice; copy them if they must
 // outlive it.
 type Frame struct {
-	Dst net.HardwareAddr
-	Src net.HardwareAddr
-	// EtherType is the type of Payload. For VLAN-tagged frames this is
-	// the inner EtherType, and VLAN is non-nil.
-	EtherType uint16
 	// VLAN is the 802.1Q tag, or nil for untagged frames. Only the
 	// outermost tag is parsed; a second tag (QinQ) appears as
 	// EtherType == EtherTypeVLAN in the inner type.
 	VLAN    *VLAN
+	Dst     net.HardwareAddr
+	Src     net.HardwareAddr
 	Payload []byte
 	// Raw is the complete frame as passed to ParseFrame.
 	Raw []byte
+	// EtherType is the type of Payload. For VLAN-tagged frames this is
+	// the inner EtherType, and VLAN is non-nil.
+	EtherType uint16
 }
 
 // ParseFrame parses an Ethernet frame header: destination and source MAC
