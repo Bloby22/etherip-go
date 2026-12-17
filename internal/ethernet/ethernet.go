@@ -106,16 +106,16 @@ func ParseTCI(tci uint16) Tag {
 // Header is a parsed Ethernet frame header. Dst and Src reference the
 // input slice.
 type Header struct {
-	Dst net.HardwareAddr
-	Src net.HardwareAddr
-	// EtherType is the type of the payload. For VLAN-tagged frames
-	// this is the inner EtherType, and VLAN is non-nil.
-	EtherType uint16
 	// VLAN is the outermost 802.1Q tag, or nil for untagged frames.
 	VLAN *Tag
+	Dst  net.HardwareAddr
+	Src  net.HardwareAddr
 	// PayloadOffset is where the payload starts in the frame:
 	// HeaderLen, or VLANHeaderLen for tagged frames.
 	PayloadOffset int
+	// EtherType is the type of the payload. For VLAN-tagged frames
+	// this is the inner EtherType, and VLAN is non-nil.
+	EtherType uint16
 }
 
 // ParseHeader parses an Ethernet frame header: destination and source
