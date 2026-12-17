@@ -4,21 +4,21 @@ import "testing"
 
 func TestName(t *testing.T) {
 	tests := []struct {
-		in   uint16
 		want string
+		in   uint16
 	}{
-		{0x0800, "IPv4"},
-		{0x0806, "ARP"},
-		{0x86dd, "IPv6"},
-		{0x8100, "802.1Q VLAN"},
-		{0x88a8, "802.1ad QinQ"},
-		{0x88cc, "LLDP"},
-		{0x8847, "MPLS unicast"},
-		{0x0000, LengthName},
-		{1500, LengthName},
-		{1501, ""},
-		{0x0600, ""},
-		{0xffff, ""},
+		{in: 0x0800, want: "IPv4"},
+		{in: 0x0806, want: "ARP"},
+		{in: 0x86dd, want: "IPv6"},
+		{in: 0x8100, want: "802.1Q VLAN"},
+		{in: 0x88a8, want: "802.1ad QinQ"},
+		{in: 0x88cc, want: "LLDP"},
+		{in: 0x8847, want: "MPLS unicast"},
+		{in: 0x0000, want: LengthName},
+		{in: 1500, want: LengthName},
+		{in: 1501, want: ""},
+		{in: 0x0600, want: ""},
+		{in: 0xffff, want: ""},
 	}
 	for _, tt := range tests {
 		if got := Name(tt.in); got != tt.want {
