@@ -3,9 +3,10 @@ package etherip_test
 import (
 	"bytes"
 	"errors"
-	"github.com/Bloby22/etherip/pkg/etherip"
 	"net"
 	"testing"
+
+	"github.com/Bloby22/etherip/pkg/etherip"
 )
 
 var (
@@ -78,7 +79,7 @@ func TestPacketBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	var p etherip.Packet
-	if err := p.UnmarshalBinary(wire); err != nil {
+	if err = p.UnmarshalBinary(wire); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(p.Frame, frame) {
@@ -111,19 +112,19 @@ func TestUnmarshalValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := []struct {
-		name   string
-		mutate func([]byte) []byte
 		want   error
+		mutate func([]byte) []byte
+		name   string
 	}{
-		{"empty", func([]byte) []byte { return nil }, etherip.ErrTooShort},
-		{"header only", func(b []byte) []byte { return b[:etherip.HeaderLen] }, etherip.ErrTooShort},
-		{"short frame", func(b []byte) []byte { return b[:etherip.HeaderLen+13] }, etherip.ErrTooShort},
-		{"version 0", func(b []byte) []byte { b[0] = 0x00; return b }, etherip.ErrInvalidVersion},
-		{"version 2", func(b []byte) []byte { b[0] = 0x20; return b }, etherip.ErrInvalidVersion},
-		{"version 15", func(b []byte) []byte { b[0] = 0xf0; return b }, etherip.ErrInvalidVersion},
-		{"reserved low nibble", func(b []byte) []byte { b[0] = 0x31; return b }, etherip.ErrReservedBits},
-		{"reserved second byte", func(b []byte) []byte { b[1] = 0x01; return b }, etherip.ErrReservedBits},
-		{"reserved all", func(b []byte) []byte { b[0], b[1] = 0x3f, 0xff; return b }, etherip.ErrReservedBits},
+		{name: "empty", mutate: func([]byte) []byte { return nil }, want: etherip.ErrTooShort},
+		{name: "header only", mutate: func(b []byte) []byte { return b[:etherip.HeaderLen] }, want: etherip.ErrTooShort},
+		{name: "short frame", mutate: func(b []byte) []byte { return b[:etherip.HeaderLen+13] }, want: etherip.ErrTooShort},
+		{name: "version 0", mutate: func(b []byte) []byte { b[0] = 0x00; return b }, want: etherip.ErrInvalidVersion},
+		{name: "version 2", mutate: func(b []byte) []byte { b[0] = 0x20; return b }, want: etherip.ErrInvalidVersion},
+		{name: "version 15", mutate: func(b []byte) []byte { b[0] = 0xf0; return b }, want: etherip.ErrInvalidVersion},
+		{name: "reserved low nibble", mutate: func(b []byte) []byte { b[0] = 0x31; return b }, want: etherip.ErrReservedBits},
+		{name: "reserved second byte", mutate: func(b []byte) []byte { b[1] = 0x01; return b }, want: etherip.ErrReservedBits},
+		{name: "reserved all", mutate: func(b []byte) []byte { b[0], b[1] = 0x3f, 0xff; return b }, want: etherip.ErrReservedBits},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
