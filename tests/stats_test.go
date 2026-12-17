@@ -8,8 +8,10 @@ import (
 )
 
 func TestStats(t *testing.T) {
-	frame, err := etherip.BuildFrame(net.HardwareAddr{0xaa,0,0,0,0,1}, net.HardwareAddr{0xbb,0,0,0,0,2}, etherip.EtherTypeIPv4, []byte("hi"))
-	if err != nil { t.Fatal(err) }
+	frame, err := etherip.BuildFrame(net.HardwareAddr{0xaa, 0, 0, 0, 0, 1}, net.HardwareAddr{0xbb, 0, 0, 0, 0, 2}, etherip.EtherTypeIPv4, []byte("hi"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	var s etherip.Stats
 	packet, err := s.EncapsulateCounted(frame)
 	if err != nil {
