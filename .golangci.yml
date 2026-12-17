@@ -1,76 +1,74 @@
 # golangci-lint configuration for etherip.
 # Docs: https://golangci-lint.run/usage/configuration/
+version: "2"
+
 run:
   timeout: 3m
   tests: true
 
 linters:
+  default: none
   enable:
     - govet # includes fieldalignment via settings below
     - staticcheck
     - errcheck
     - gosec
     - revive
-    - gofumpt # stricter gofmt formatting
     - ineffassign
     - unused
     - misspell
     - unconvert
     - unparam
-
-linters-settings:
-  govet:
-    enable:
-      - fieldalignment
-    check-shadowing: true
-  gofumpt:
-    module-path: github.com/Bloby22/etherip
-    extra-rules: true
-  revive:
+  settings:
+    govet:
+      enable:
+        - fieldalignment
+        - shadow
+    revive:
+      rules:
+        - name: exported
+          severity: warning
+        - name: unused-parameter
+          severity: warning
+        - name: unused-receiver
+          severity: warning
+        - name: error-return
+          severity: warning
+        - name: error-strings
+          severity: warning
+        - name: indent-error-flow
+          severity: warning
+        - name: package-comments
+          severity: warning
+        - name: receiver-naming
+          severity: warning
+        - name: var-naming
+          severity: warning
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+    gosec:
+      excludes:
+        # G115 (integer overflow conversion) is noisy for wire-format byte
+        # manipulation where values are range-checked before conversion.
+        - G115
+  exclusions:
     rules:
-      - name: exported
-        severity: warning
-      - name: unused-parameter
-        severity: warning
-      - name: unused-receiver
-        severity: warning
-      - name: error-return
-        severity: warning
-      - name: error-strings
-        severity: warning
-      - name: indent-error-flow
-        severity: warning
-      - name: package-comments
-        severity: warning
-      - name: receiver-naming
-        severity: warning
-      - name: var-naming
-        severity: warning
-  errcheck:
-    check-type-assertions: true
-    check-blank: true
-  gosec:
-    excludes:
-      # G115 (integer overflow conversion) is noisy for wire-format byte
-      # manipulation where values are range-checked before conversion.
-      - G115
+      # Tests may use magic numbers, unchecked writes to buffers, and
+      # non-exported helpers without doc comments.
+      - path: _test\.go
+        linters:
+          - gosec
+          - errcheck
+          - revive
+          - unparam
+      # The demo CLI prints to stdout on purpose.
+      - path: main\.go
+        linters:
+          - revive
+        text: "avoid inline comments|exported"
 
 issues:
-  exclude-rules:
-    # Tests may use magic numbers, unchecked writes to buffers, and
-    # non-exported helpers without doc comments.
-    - path: _test\.go
-      linters:
-        - gosec
-        - errcheck
-        - revive
-        - unparam
-    # The demo CLI prints to stdout on purpose.
-    - path: main\.go
-      linters:
-        - revive
-      text: "avoid inline comments|exported"
-  exclude-use-default: false
   max-issues-per-linter: 0
   max-same-issues: 0
 
@@ -79,5 +77,10 @@ formatters:
     - gofumpt
     - goimports
   settings:
+    gofumpt:
+      module-path: github.com/Bloby22/etherip
+      extra:
+        group-params: true
     goimports:
-      local-prefixes: github.com/Bloby22/etherip
+      local-prefixes:
+        - github.com/Bloby22/etherip
